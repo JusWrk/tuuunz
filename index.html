@@ -156,6 +156,31 @@ function refresh(){
 }
 $('search').oninput=e=>{results=all.filter(t=>t[1].toLowerCase().includes(e.target.value.trim().toLowerCase()));refresh()}
 onresize=layout;refresh()
+const cacheKey='tuuunz:'+list
+function valid(data){
+ return data?.playlist===list && Array.isArray(data.tracks) && data.tracks.length>0 &&
+ data.tracks.every(t=>Array.isArray(t)&&/^[a-zA-Z0-9_-]{11}$/.test(t[0])&&typeof t[1]==='string')
+}
+function applyTracks(data){
+ if(!valid(data)||JSON.stringify(all)===JSON.stringify(data.tracks))return
+ if(deck.open){deck.addEventListener('close',()=>applyTracks(data),{once:true});return}
+ all.splice(0,all.length,...data.tracks)
+ $('search').dispatchEvent(new Event('input'))
+}
+try{applyTracks(JSON.parse(localStorage.getItem(cacheKey)))}catch{}
+async function syncList(){
+ try{
+ const res=await fetch('https://raw.githubusercontent.com/JusWrk/tuuunz/root/playlist.json',{cache:'no-store'})
+ if(!res.ok)return
+ const data=await res.json()
+ if(!valid(data))return
+ applyTracks(data)
+ localStorage.setItem(cacheKey,JSON.stringify(data))
+ }catch{}
+}
+syncList()
+setInterval(()=>{if(!document.hidden)syncList()},1800000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncList()})
 </script><script>
 document.getElementById('shareTune').onclick=async()=>{
  const url='https://juswrk.github.io/tuuunz/',note=document.getElementById('shareNote');
