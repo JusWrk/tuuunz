@@ -1,0 +1,37 @@
+name: Refresh playlist titles
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/playlist.yml']
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read public playlist metadata only
+        run: |
+          pip install --only-binary=:all: yt-dlp
+          python - <<'PY'
+          import json, pathlib, re, yt_dlp
+          key = 'PLrUYS_bGaQUOJ7VgfLRYF7LIlae8ZgIhq'
+          dest = pathlib.Path('playlist.json')
+          old = json.loads(dest.read_text())['tracks'] if dest.exists() else [None]*351
+          with yt_dlp.YoutubeDL({'extract_flat': True, 'skip_download': True, 'simulate': True}) as reader:
+              info = reader.extract_info('https://www.youtube.com/playlist?list='+key, download=False)
+              tracks = [[v['id'],v['title']] for v in info['entries'] if v and re.fullmatch('[a-zA-Z0-9_-]{11}',v.get('id','')) and v.get('title') and v['title'] not in ('[Private video]','[Deleted video]')]
+          if info['id'] != key or not tracks or len(tracks)<len(old)*0.9:
+              raise ValueError('Incomplete playlist, retaining previous version')
+          print(len(tracks),'public entries')
+          dest.write_text(json.dumps(dict(playlist=key,tracks=tracks),ensure_ascii=False)+'\n')
+          PY
+      - name: Publish changed metadata
+        run: |
+          git add playlist.json
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Refresh public playlist titles'
+          git push origin HEAD:root
