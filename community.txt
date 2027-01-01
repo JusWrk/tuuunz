@@ -1,0 +1,3 @@
+# Approved public playlists only. One per line. Paste the YouTube playlist ID followed by a space and the display name.
+# Example format: PL... Sunday soul by Alex
+# Remove a line to unlist it. Do not include personal contact information.
