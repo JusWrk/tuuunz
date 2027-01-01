@@ -29,9 +29,26 @@ jobs:
           print(len(tracks),'public entries')
           dest.write_text(json.dumps(dict(playlist=key,tracks=tracks),ensure_ascii=False)+'\n')
           PY
+      - name: Read Mila Rubio public titles only
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import json, pathlib, re, yt_dlp
+          key = 'PL-CC1OzVNtnCIS7KGfujwaGEBp-w5sMGC'
+          dest = pathlib.Path('mila.json')
+          old = json.loads(dest.read_text())['tracks'] if dest.exists() else [None]*66
+          with yt_dlp.YoutubeDL({'extract_flat': True, 'skip_download': True, 'simulate': True}) as reader:
+              info = reader.extract_info('https://www.youtube.com/playlist?list='+key, download=False)
+              tracks = [[v['id'],v['title']] for v in info['entries'] if v and re.fullmatch('[a-zA-Z0-9_-]{11}',v.get('id','')) and v.get('title') and v['title'] not in ('[Private video]','[Deleted video]')]
+          if info['id'] != key or not tracks or len(tracks)<len(old)*0.9:
+              raise ValueError('Incomplete playlist, retaining previous version')
+          print(len(tracks),'public entries')
+          dest.write_text(json.dumps(dict(playlist=key,tracks=tracks),ensure_ascii=False)+'\n')
+          PY
       - name: Publish changed metadata
         run: |
           git add playlist.json
+          if test -f mila.json; then git add mila.json; fi
           git diff --cached --quiet && exit 0
           git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Refresh public playlist titles'
           git push origin HEAD:root
